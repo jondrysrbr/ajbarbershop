@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Turno de Barbería | Reservas & Gestión</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Lightweight QRCode Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            barber: {
+              dark: '#090a0c',
+              surface: '#111317',
+              card: '#15181e',
+              border: 'rgba(255, 255, 255, 0.08)',
+              gold: '#dfb858',
+              goldSoft: 'rgba(223, 184, 88, 0.12)',
+              goldHover: '#ebd07f',
+              cream: '#f7f4ed',
+              whatsapp: '#25D366'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090a0c;
+      color: #f7f4ed;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-header {
+      background: rgba(9, 10, 12, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .glass-bottom {
+      background: rgba(17, 19, 23, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .hero-mesh {
+      background:
+        radial-gradient(circle at 90% 15%, rgba(223, 184, 88, 0.16), transparent 52%),
+        radial-gradient(circle at 10% 90%, rgba(223, 184, 88, 0.07), transparent 45%),
+        linear-gradient(145deg, #15181e 0%, #0e1014 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090a0c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232730;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #dfb858;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-barber-gold selection:text-barber-dark pb-24 lg:pb-10">
+
+  <!-- Compact Modern Top Header -->
+  <header class="sticky top-0 z-40 glass-header border-b border-white/[0.07]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Brand Logo & Live Dot -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ebd07f] to-[#b88d2c] flex items-center justify-center text-barber-dark shadow-md shadow-amber-500/15 shrink-0">
+          <i class="fa-solid fa-scissors text-base -rotate-45"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-serif text-lg sm:text-xl font-bold tracking-tight text-white truncate">
+              Turno de <span class="text-barber-gold">Barbería</span>
+            </h1>
+            <span id="supabase-status-dot" title="Estado de sincronización" class="w-2 h-2 rounded-full bg-neutral-500 shrink-0"></span>
+          </div>
+          <p id="header-market-subtitle" class="text-[11px] text-neutral-400 truncate">Medellín • Pesos (COP)</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Compact Market Pill, QR & Desktop Tabs -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <!-- Market Switcher -->
+        <div class="bg-barber-surface p-0.5 rounded-full border border-white/[0.08] flex items-center text-[11px]">
+          <button type="button" id="btn-market-med" onclick="setMarket('medellin')"
+            class="px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 bg-barber-gold text-barber-dark cursor-pointer">
+            <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span><span>MED</span><span class="hidden sm:inline">• Medellín</span>
+          </button>
+          <button type="button" id="btn-market-ven" onclick="setMarket('venezuela')"
+            class="px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 text-neutral-400 hover:text-white cursor-pointer">
+            <span class="w-1.5 h-1.5 rounded-full bg-current opacity-70"></span><span>VE</span><span class="hidden sm:inline">• Venezuela</span>
+          </button>
+        </div>
+
+        <!-- QR Button -->
+        <button type="button" onclick="openQrModal()" title="Código QR y Enlace"
+          class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full border border-white/[0.08] bg-barber-surface hover:border-barber-gold/50 text-xs font-medium text-neutral-200 hover:text-barber-gold transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-qrcode text-barber-gold text-xs"></i>
+          <span class="hidden sm:inline">QR</span>
+        </button>
+
+        <!-- Desktop View Switcher -->
+        <div class="hidden lg:flex bg-barber-surface p-0.5 rounded-full border border-white/[0.08] items-center">
+          <button type="button" id="btn-tab-client" onclick="switchView('client')"
+            class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 bg-barber-gold text-barber-dark cursor-pointer">
+            <i class="fa-regular fa-calendar-check"></i>
+            <span>Agendar</span>
+          </button>
+          <button type="button" id="btn-tab-admin" onclick="switchView('admin')"
+            class="px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-400 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Panel Barbero</span>
+            <span id="admin-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-barber-goldSoft text-barber-gold">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-7 pb-6">
+
+    <!-- ==================== CLIENT VIEW ==================== -->
+    <section id="view-client" class="space-y-5 sm:space-y-7">
+      <!-- Direct QR / Link Banner -->
+      <div id="qr-direct-banner" class="hidden rounded-2xl border border-barber-gold/30 bg-barber-goldSoft px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 text-amber-200">
+          <i class="fa-solid fa-qrcode text-barber-gold"></i>
+          <span id="qr-direct-banner-text">Acceso rápido desde código QR</span>
+        </div>
+        <button type="button" onclick="clearDirectLinkBanner()" class="text-neutral-400 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Compact Modern Hero -->
+      <div class="relative overflow-hidden rounded-2xl hero-mesh border border-white/[0.08] p-4 sm:p-7">
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="max-w-xl">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] text-barber-gold border border-barber-gold/20 mb-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Agenda en vivo • Confirmación por WhatsApp</span>
+            </div>
+            <h2 class="font-serif text-xl sm:text-3xl font-bold text-white leading-snug">
+              Tu corte perfecto, <span class="text-barber-gold">sin filas ni esperas</span>
+            </h2>
+            <p class="text-neutral-400 text-xs sm:text-sm mt-1 leading-relaxed">
+              Elige tu servicio, barbero y hora libre. Tu cupo se bloquea al instante.
+            </p>
+          </div>
+          <div class="hidden sm:flex items-center gap-3 bg-black/30 border border-white/[0.06] rounded-2xl px-4 py-3 shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-barber-goldSoft text-barber-gold flex items-center justify-center">
+              <i class="fa-brands fa-whatsapp text-xl"></i>
+            </div>
+            <div class="text-xs">
+              <p class="font-semibold text-white">Ticket Digital</p>
+              <p class="text-neutral-400">Directo a tu chat</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+        <!-- Left Column: Steps 1 to 3 -->
+        <div class="lg:col-span-8 space-y-5 sm:space-y-6">
+          
+          <!-- Step 1: Services -->
+          <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-barber-gold text-barber-dark font-bold text-xs flex items-center justify-center">1</span>
+                <h3 class="font-semibold text-base sm:text-lg text-white tracking-tight">Elige tu servicio</h3>
+              </div>
+              <span class="text-[11px] text-neutral-400">Precios en <strong id="step1-currency-label" class="text-barber-gold">COP</strong></span>
+            </div>
+            <div id="services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Step 2: Barbers -->
+          <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-barber-gold text-barber-dark font-bold text-xs flex items-center justify-center">2</span>
+                <h3 class="font-semibold text-base sm:text-lg text-white tracking-tight">Selecciona tu barbero</h3>
+              </div>
+              <span class="text-[11px] text-neutral-400">Especialistas</span>
+            </div>
+            <div id="barbers-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Step 3: Date & Time Slots -->
+          <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-barber-gold text-barber-dark font-bold text-xs flex items-center justify-center">3</span>
+                <h3 class="font-semibold text-base sm:text-lg text-white tracking-tight">Fecha y hora</h3>
+              </div>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="flex items-center gap-1 text-neutral-300"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Libre</span>
+                <span class="flex items-center gap-1 text-neutral-500"><span class="w-2 h-2 rounded-full bg-neutral-700"></span> Ocupado</span>
+              </div>
+            </div>
+
+            <!-- Horizontal Date Selector -->
+            <div id="dates-container" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-4 border-b border-white/[0.06]">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Time Slots Grid Grouped by Franja -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <p class="text-xs text-neutral-400 font-medium" id="selected-date-label">Horarios disponibles</p>
+                <span id="slots-availability-summary" class="text-[11px] text-emerald-400 font-semibold"></span>
+              </div>
+              <div id="timeslots-grid" class="space-y-4">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Step 4 Checkout & Summary -->
+        <div id="step-checkout-card" class="lg:col-span-4 scroll-mt-20">
+          <div class="bg-barber-card border border-white/[0.08] rounded-2xl p-5 sm:p-6 sticky top-20 shadow-xl shadow-black/40">
+            <div class="flex items-center gap-2.5 mb-4 pb-3.5 border-b border-white/[0.07]">
+              <span class="w-6 h-6 rounded-full bg-barber-gold text-barber-dark font-bold text-xs flex items-center justify-center">4</span>
+              <h3 class="font-semibold text-base sm:text-lg text-white tracking-tight">Confirma tu turno</h3>
+            </div>
+
+            <!-- Live Summary Card -->
+            <div class="bg-barber-surface rounded-xl p-3.5 border border-white/[0.06] mb-5 space-y-2.5">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <p class="text-[11px] text-neutral-400">Servicio (<span id="summary-market-tag">COP</span>)</p>
+                  <p id="summary-service" class="font-semibold text-white text-sm mt-0.5">Selecciona un servicio</p>
+                  <p id="summary-secondary-price" class="text-[11px] text-neutral-400 mt-0.5"></p>
+                </div>
+                <span id="summary-price" class="font-bold text-barber-gold text-sm sm:text-base whitespace-nowrap">$0</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-white/[0.06] text-xs">
+                <div>
+                  <p class="text-[11px] text-neutral-400">Barbero</p>
+                  <p id="summary-barber" class="font-medium text-neutral-200 mt-0.5 truncate">—</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-neutral-400">Fecha y Hora</p>
+                  <p id="summary-datetime" class="font-medium text-barber-gold mt-0.5">Elige una hora</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Booking Form -->
+            <form id="booking-form" onsubmit="handleBookingSubmit(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-medium text-neutral-300 mb-1">Tu nombre *</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-neutral-500 text-xs">
+                    <i class="fa-regular fa-user"></i>
+                  </span>
+                  <input type="text" id="client-name" required placeholder="Ej. Carlos Restrepo"
+                    class="w-full bg-barber-surface border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-barber-gold transition">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-neutral-300 mb-1">WhatsApp *</label>
+                <div class="flex">
+                  <select id="client-country-code" class="rounded-l-xl border border-r-0 border-white/[0.08] bg-[#1a1e26] text-neutral-200 text-xs font-semibold px-2.5 focus:outline-none">
+                    <option value="57" selected>🇨🇴 +57</option>
+                    <option value="58">🇻🇪 +58</option>
+                  </select>
+                  <input type="tel" id="client-phone" required placeholder="300 123 4567" pattern="[0-9\s\-]{7,15}"
+                    class="w-full bg-barber-surface border border-white/[0.08] rounded-r-xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-barber-gold transition">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-neutral-300 mb-1">Notas (Opcional)</label>
+                <input type="text" id="client-notes" placeholder="Ej. Fade medio con navaja, barba..."
+                  class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-barber-gold transition">
+              </div>
+
+              <button type="submit" id="btn-confirm-booking"
+                class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#ebd07f] to-[#cda442] hover:brightness-105 text-barber-dark font-bold text-sm shadow-lg shadow-amber-500/15 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2">
+                <i class="fa-brands fa-whatsapp text-base"></i>
+                <span>Reservar y Recibir Ticket</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN / BARBER VIEW ==================== -->
+    <section id="view-admin" class="hidden space-y-5 sm:space-y-6">
+      
+      <!-- Stats Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-neutral-400 uppercase">Turnos Hoy</span>
+            <span class="w-7 h-7 rounded-lg bg-barber-goldSoft text-barber-gold flex items-center justify-center text-xs"><i class="fa-solid fa-calendar-check"></i></span>
+          </div>
+          <p id="stat-today-count" class="text-xl sm:text-2xl font-bold text-white mt-2">0</p>
+          <p class="text-[11px] text-neutral-500 mt-0.5">Activos hoy</p>
+        </div>
+
+        <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-neutral-400 uppercase">Ingresos</span>
+            <span class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-sack-dollar"></i></span>
+          </div>
+          <p id="stat-revenue" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-2 truncate">$0</p>
+          <p id="stat-revenue-sub" class="text-[11px] text-neutral-500 mt-0.5 truncate">Estimado</p>
+        </div>
+
+        <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-neutral-400 uppercase">Ocupación</span>
+            <span class="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
+          </div>
+          <p id="stat-occupancy" class="text-xl sm:text-2xl font-bold text-white mt-2">0%</p>
+          <p id="stat-occupancy-sub" class="text-[11px] text-neutral-500 mt-0.5 truncate">Cupos</p>
+        </div>
+
+        <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <span class="text-[11px] font-medium text-neutral-400 uppercase">Acción Rápida</span>
+          <button type="button" onclick="openBlockSlotModal()" class="mt-2 w-full py-2.5 px-3 rounded-xl bg-barber-surface hover:bg-white/[0.05] border border-white/[0.08] text-xs font-semibold text-barber-gold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i class="fa-solid fa-lock"></i> Bloquear Hora
+          </button>
+        </div>
+      </div>
+
+      <!-- Exchange Rate & Market Config Bar -->
+      <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h4 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i class="fa-solid fa-coins text-barber-gold"></i> Moneda y Tasa de Referencia
+          </h4>
+          <p class="text-xs text-neutral-400 mt-0.5">Actualiza la tasa en Bolívares (Bs. / USD) o Pesos (COP / USD).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2 bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2">
+            <span class="text-xs text-neutral-400">1 USD =</span>
+            <input type="number" id="rate-ves-input" step="0.1" min="1" onchange="updateExchangeRates()"
+              class="w-20 bg-transparent text-sm font-bold text-white focus:outline-none">
+            <span class="text-xs font-semibold text-barber-gold">Bs.</span>
+          </div>
+          <div class="flex items-center gap-2 bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2">
+            <span class="text-xs text-neutral-400">1 USD =</span>
+            <input type="number" id="rate-cop-input" step="10" min="100" onchange="updateExchangeRates()"
+              class="w-20 bg-transparent text-sm font-bold text-white focus:outline-none">
+            <span class="text-xs font-semibold text-barber-gold">COP</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Supabase Cloud Connection Card -->
+      <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+          <div>
+            <h4 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+              <i class="fa-solid fa-cloud-bolt text-barber-gold text-sm"></i> Sincronización en la Nube (Supabase)
+            </h4>
+            <p class="text-xs text-neutral-400">Conecta todos tus dispositivos en tiempo real.</p>
+          </div>
+          <span id="supabase-panel-status" class="text-xs font-semibold text-neutral-400">No conectado</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block text-neutral-400 mb-1">Supabase Project URL</label>
+            <input type="url" id="cfg-supabase-url" placeholder="https://tu-proyecto.supabase.co"
+              class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-barber-gold">
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1">Supabase anon public key</label>
+            <div class="relative">
+              <input type="password" id="cfg-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                class="w-full bg-barber-surface border border-white/[0.08] rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-barber-gold">
+              <button type="button" onclick="toggleSupabaseKeyVisibility()" title="Mostrar u ocultar clave"
+                class="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-barber-gold cursor-pointer">
+                <i id="cfg-supabase-key-icon" class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="saveSupabaseCredentialsFromPanel()"
+            class="px-4 py-2.5 rounded-xl bg-barber-gold hover:bg-barber-goldHover text-barber-dark font-bold text-xs flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-link"></i>
+            <span>Guardar y Sincronizar</span>
+          </button>
+          <button type="button" onclick="clearSupabaseCredentialsFromPanel()"
+            class="px-3.5 py-2.5 rounded-xl border border-white/[0.08] hover:border-neutral-600 text-xs text-neutral-300 hover:text-white transition cursor-pointer">
+            Limpiar credenciales
+          </button>
+        </div>
+      </div>
+
+      <!-- Visual Catalog & Barbers Manager -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Services Editor -->
+        <div class="lg:col-span-7 bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+            <div>
+              <h4 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i class="fa-solid fa-scissors text-barber-gold text-xs"></i> Catálogo y Precios
+              </h4>
+              <p class="text-xs text-neutral-400">Edita o pausa servicios al instante.</p>
+            </div>
+            <button type="button" onclick="openServiceModal()"
+              class="px-3 py-2 rounded-xl bg-barber-gold hover:bg-barber-goldHover text-barber-dark font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
+              <i class="fa-solid fa-plus"></i> Nuevo
+            </button>
+          </div>
+          <div id="admin-services-list" class="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Barbers Editor -->
+        <div class="lg:col-span-5 bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+            <div>
+              <h4 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i class="fa-solid fa-users text-barber-gold text-xs"></i> Equipo de Barberos
+              </h4>
+              <p class="text-xs text-neutral-400">Activa o agrega barberos.</p>
+            </div>
+            <button type="button" onclick="openBarberModal()"
+              class="px-3 py-2 rounded-xl bg-barber-surface hover:bg-white/[0.05] border border-barber-gold/40 text-barber-gold font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
+              <i class="fa-solid fa-user-plus"></i> Agregar
+            </button>
+          </div>
+          <div id="admin-barbers-list" class="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters & Actions Bar -->
+      <div class="bg-barber-card border border-white/[0.07] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          <div>
+            <label class="block text-[11px] text-neutral-400 mb-1">Sede</label>
+            <select id="admin-filter-market" onchange="renderAdminBookings()" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-barber-gold">
+              <option value="all">Todas las sedes</option>
+              <option value="medellin">🇨🇴 Medellín (COP)</option>
+              <option value="venezuela">🇻🇪 Venezuela (USD / Bs.)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-neutral-400 mb-1">Fecha</label>
+            <select id="admin-filter-date" onchange="renderAdminBookings()" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-barber-gold">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-neutral-400 mb-1">Barbero</label>
+            <select id="admin-filter-barber" onchange="renderAdminBookings()" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-barber-gold">
+              <option value="all">Todos</option>
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+
+        <button type="button" onclick="resetDemoData()" class="px-3.5 py-2 rounded-xl border border-white/[0.08] hover:border-neutral-600 text-xs text-neutral-400 hover:text-white transition flex items-center justify-center gap-1.5 self-end">
+          <i class="fa-solid fa-rotate-right"></i> Restaurar Demo
+        </button>
+      </div>
+
+      <!-- Appointments Table / Cards -->
+      <div class="bg-barber-card border border-white/[0.07] rounded-2xl overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-white/[0.07] flex items-center justify-between">
+          <h3 class="font-semibold text-base sm:text-lg text-white">Agenda de Turnos</h3>
+          <span id="admin-list-count" class="text-xs text-neutral-400">0 turnos</span>
+        </div>
+        
+        <div id="admin-bookings-list" class="divide-y divide-white/[0.06]">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== MOBILE FLOATING BAR & NAVIGATION ==================== -->
+  <!-- Quick Checkout Bar (Visible on Mobile when in Client View) -->
+  <div id="mobile-checkout-bar" class="lg:hidden fixed bottom-16 inset-x-0 z-30 px-3 pb-2 pointer-events-none">
+    <div class="max-w-md mx-auto glass-bottom border border-barber-gold/30 rounded-2xl px-4 py-2.5 shadow-2xl shadow-black/80 flex items-center justify-between gap-3 pointer-events-auto">
+      <div class="min-w-0">
+        <p id="mobile-bar-service" class="text-xs font-semibold text-white truncate">Corte Clásico / Moderno</p>
+        <p id="mobile-bar-meta" class="text-[11px] text-barber-gold font-medium truncate">$28.000 COP • Elige hora</p>
+      </div>
+      <button type="button" onclick="scrollToCheckout()"
+        class="px-4 py-2 rounded-xl bg-barber-gold text-barber-dark font-bold text-xs shrink-0 flex items-center gap-1.5 shadow cursor-pointer">
+        <span>Continuar</span>
+        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-bottom border-t border-white/[0.08] px-4 py-2">
+    <div class="max-w-md mx-auto grid grid-cols-2 gap-2">
+      <button type="button" id="mobile-tab-client" onclick="switchView('client')"
+        class="py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 bg-barber-goldSoft text-barber-gold border border-barber-gold/30 transition cursor-pointer">
+        <i class="fa-regular fa-calendar-check"></i>
+        <span>Agendar Turno</span>
+      </button>
+      <button type="button" id="mobile-tab-admin" onclick="switchView('admin')"
+        class="py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 text-neutral-400 hover:text-white transition cursor-pointer">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Panel Barbero</span>
+        <span id="mobile-admin-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-white/[0.08] text-barber-gold">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== BOOKING CONFIRMATION & WHATSAPP MODAL ==================== -->
+  <div id="modal-receipt" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="bg-barber-card border border-barber-gold/40 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl transform transition-all">
+      <div class="bg-gradient-to-r from-[#ebd07f] to-[#cda442] px-6 py-4 flex items-center justify-between text-barber-dark">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-xl"></i>
+          <h3 class="font-serif font-bold text-lg">¡Turno Confirmado!</h3>
+        </div>
+        <span id="receipt-code" class="font-mono text-xs font-bold bg-barber-dark text-barber-gold px-2.5 py-1 rounded-md">#TRN-000</span>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4">
+        <div class="bg-emerald-950/60 border border-barber-whatsapp/40 rounded-xl p-3.5 flex items-start gap-3">
+          <div class="w-9 h-9 rounded-full bg-barber-whatsapp text-barber-dark flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-brands fa-whatsapp text-xl font-bold"></i>
+          </div>
+          <div class="text-xs">
+            <p class="font-bold text-emerald-300 flex items-center gap-1.5">
+              Comprobante WhatsApp Listo
+              <span class="inline-block w-1.5 h-1.5 rounded-full bg-barber-whatsapp"></span>
+            </p>
+            <p class="text-neutral-300 mt-0.5 leading-relaxed">
+              Preparado para <strong id="receipt-phone-display" class="text-white">+57 ...</strong>. Pulsa el botón verde para abrir tu chat.
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-barber-surface rounded-xl p-4 border border-dashed border-white/[0.12] space-y-2.5 text-sm">
+          <div class="flex justify-between">
+            <span class="text-neutral-400">Cliente:</span>
+            <span id="receipt-client" class="font-semibold text-white"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-neutral-400">Servicio:</span>
+            <span id="receipt-service" class="font-medium text-barber-cream"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-neutral-400">Barbero:</span>
+            <span id="receipt-barber" class="font-medium text-barber-cream"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-neutral-400">Fecha y Hora:</span>
+            <span id="receipt-datetime" class="font-semibold text-barber-gold"></span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-white/[0.08]">
+            <span class="text-neutral-400">Total:</span>
+            <span id="receipt-price" class="font-bold text-white"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <a id="btn-open-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
+            class="w-full py-3.5 px-4 rounded-xl bg-barber-whatsapp hover:bg-emerald-400 text-barber-dark font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20">
+            <i class="fa-brands fa-whatsapp text-lg"></i>
+            <span>Enviar por WhatsApp</span>
+          </a>
+          <button type="button" onclick="closeReceiptModal()"
+            class="w-full py-2.5 px-4 rounded-xl border border-white/[0.08] text-xs font-medium text-neutral-300 hover:text-white transition">
+            Cerrar ventana
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MANUAL BLOCK SLOT MODAL ==================== -->
+  <div id="modal-block" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="bg-barber-card border border-white/[0.1] rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-lock text-barber-gold"></i>
+          <h3 class="font-semibold text-base text-white">Bloquear Horario</h3>
+        </div>
+        <button type="button" onclick="closeBlockSlotModal()" class="text-neutral-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form onsubmit="handleBlockSlotSubmit(event)" class="space-y-4 text-xs">
+        <div>
+          <label class="block text-neutral-400 mb-1">Barbero</label>
+          <select id="block-barber" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-neutral-400 mb-1">Fecha</label>
+            <select id="block-date" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white"></select>
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1">Hora</label>
+            <select id="block-time" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-neutral-400 mb-1">Motivo</label>
+          <input type="text" id="block-reason" required placeholder="Ej. Almuerzo / Descanso"
+            class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500">
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-barber-gold text-barber-dark font-bold text-xs cursor-pointer">
+            Confirmar Bloqueo
+          </button>
+          <button type="button" onclick="closeBlockSlotModal()" class="py-3 px-4 rounded-xl border border-white/[0.08] text-xs text-neutral-300 hover:text-white">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== QR & DIRECT LINK MODAL ==================== -->
+  <div id="modal-qr" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="bg-barber-card border border-barber-gold/40 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-qrcode text-barber-gold text-lg"></i>
+          <h3 class="font-semibold text-base text-white">Código QR y Enlace Rápido</h3>
+        </div>
+        <button type="button" onclick="closeQrModal()" class="text-neutral-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <p class="text-xs text-neutral-400 leading-relaxed">
+        Coloca este código QR en tu barbería o compártelo en Instagram/WhatsApp para que tus clientes reserven directo.
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-neutral-400 mb-1">Sede</label>
+          <select id="qr-market-select" onchange="updateQrPreview()" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-white">
+            <option value="medellin">🇨🇴 Medellín (COP)</option>
+            <option value="venezuela">🇻🇪 Venezuela (USD / Bs.)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-neutral-400 mb-1">Barbero (Opcional)</label>
+          <select id="qr-barber-select" onchange="updateQrPreview()" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-white">
+            <option value="">Cualquier barbero</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl flex flex-col items-center justify-center mx-auto w-fit shadow-inner">
+        <div id="qrcode-canvas"></div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-neutral-400 mb-1">Enlace directo compartible</label>
+        <div class="flex items-center gap-2">
+          <input id="qr-share-url" type="text" readonly class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-neutral-200 select-all">
+          <button type="button" onclick="copyShareUrl()" class="px-3 py-2 rounded-xl bg-barber-surface hover:bg-white/[0.05] border border-white/[0.08] text-xs text-barber-gold font-semibold shrink-0 cursor-pointer">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button type="button" onclick="simulateQrEntry()" class="flex-1 py-3 px-4 rounded-xl bg-barber-gold text-barber-dark font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span>Probar Vista QR</span>
+        </button>
+        <button type="button" onclick="closeQrModal()" class="py-3 px-4 rounded-xl border border-white/[0.08] text-xs text-neutral-300 hover:text-white">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SERVICE EDITOR MODAL ==================== -->
+  <div id="modal-service" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="bg-barber-card border border-barber-gold/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h3 id="modal-service-title" class="font-semibold text-base text-white">Nuevo Servicio</h3>
+        <button type="button" onclick="closeServiceModal()" class="text-neutral-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form onsubmit="handleServiceSubmit(event)" class="space-y-3.5 text-xs">
+        <input type="hidden" id="srv-edit-id">
+        <div>
+          <label class="block text-neutral-400 mb-1">Nombre del Servicio *</label>
+          <input type="text" id="srv-name" required placeholder="Ej. Corte + Cejas + Mascarilla"
+            class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white">
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-neutral-400 mb-1">Precio COP *</label>
+            <input type="number" id="srv-cop" required min="1000" step="500" placeholder="30000"
+              class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2.5 text-sm text-white">
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1">Precio USD *</label>
+            <input type="number" id="srv-usd" required min="1" step="0.5" placeholder="8"
+              class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2.5 text-sm text-white">
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1">Duración</label>
+            <input type="text" id="srv-duration" required placeholder="45 min" value="45 min"
+              class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2.5 text-sm text-white">
+          </div>
+        </div>
+        <div>
+          <label class="block text-neutral-400 mb-1">Descripción corta</label>
+          <input type="text" id="srv-desc" placeholder="Ej. Incluye lavado refrescante y peinado"
+            class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white">
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-barber-gold text-barber-dark font-bold text-xs cursor-pointer">
+            Guardar en Catálogo
+          </button>
+          <button type="button" onclick="closeServiceModal()" class="py-3 px-4 rounded-xl border border-white/[0.08] text-xs text-neutral-300 hover:text-white">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== BARBER EDITOR MODAL ==================== -->
+  <div id="modal-barber" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="bg-barber-card border border-barber-gold/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h3 class="font-semibold text-base text-white">Agregar Barbero</h3>
+        <button type="button" onclick="closeBarberModal()" class="text-neutral-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form onsubmit="handleBarberSubmit(event)" class="space-y-3.5 text-xs">
+        <div>
+          <label class="block text-neutral-400 mb-1">Nombre o Apodo *</label>
+          <input type="text" id="brb-name" required placeholder="Ej. Andrés 'El Flaco' Mora"
+            class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-neutral-400 mb-1">Sede *</label>
+            <select id="brb-market" class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="medellin">🇨🇴 Medellín</option>
+              <option value="venezuela">🇻🇪 Venezuela</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1">Rol / Cargo</label>
+            <input type="text" id="brb-role" value="Master Barber"
+              class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2.5 text-sm text-white">
+          </div>
+        </div>
+        <div>
+          <label class="block text-neutral-400 mb-1">Especialidad</label>
+          <input type="text" id="brb-specialty" placeholder="Ej. Fade, Cejas & Navaja"
+            class="w-full bg-barber-surface border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white">
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-barber-gold text-barber-dark font-bold text-xs cursor-pointer">
+            Agregar al Equipo
+          </button>
+          <button type="button" onclick="closeBarberModal()" class="py-3 px-4 rounded-xl border border-white/[0.08] text-xs text-neutral-300 hover:text-white">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Footer -->
+  <footer class="hidden lg:block border-t border-white/[0.06] py-6 mt-12 text-center text-xs text-neutral-500">
+    <p>© 2026 <span class="text-barber-gold font-semibold">Turno de Barbería</span> • Sistema de Reservas Inteligente</p>
+  </footer>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    const DEFAULT_SERVICES = [
+      { id: 's1', name: 'Corte Clásico / Moderno', duration: '45 min', priceCOP: 28000, priceUSD: 8, icon: 'fa-scissors', active: true, desc: 'Corte personalizado, lavado refrescante y peinado.' },
+      { id: 's2', name: 'Corte + Ritual de Barba', duration: '60 min', priceCOP: 42000, priceUSD: 12, icon: 'fa-crown', active: true, desc: 'Corte completo + perfilado con toalla caliente y aceites.' },
+      { id: 's3', name: 'Degradado (Fade) & Diseño', duration: '45 min', priceCOP: 32000, priceUSD: 10, icon: 'fa-bolt', active: true, desc: 'Skin fade milimétrico con acabado a navaja y líneas definidas.' },
+      { id: 's4', name: 'Solo Barba & Toalla Caliente', duration: '30 min', priceCOP: 20000, priceUSD: 6, icon: 'fa-spa', active: true, desc: 'Perfilado, rebaje, vapor y acondicionamiento de barba.' }
+    ];
+
+    const DEFAULT_BARBERS = [
+      { id: 'b1', name: 'Mateo Valencia', role: 'Master Barber', rating: '4.9', specialty: 'Degradados & Navaja', market: 'medellin', active: true, avatar: 'https://images.unsplash.com/photo-1583195764036-6dc248ac07d9?auto=format&fit=crop&w=200&q=80' },
+      { id: 'b2', name: 'Sebastián Ríos', role: 'Especialista Barba', rating: '4.8', specialty: 'Ritual Barba & Clásicos', market: 'medellin', active: true, avatar: 'https://images.unsplash.com/photo-1618077360395-f3068be8e001?auto=format&fit=crop&w=200&q=80' },
+      { id: 'b3', name: 'Jesús "El Chino" Parra', role: 'Master Fade Barber', rating: '5.0', specialty: 'Low Fade & Freestyle', market: 'venezuela', active: true, avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80' },
+      { id: 'b4', name: 'Diego Castellanos', role: 'Barbería Clásica', rating: '4.8', specialty: 'Tijera, Barba & Toalla', market: 'venezuela', active: true, avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80' }
+    ];
+
+    let SERVICES = [];
+    let BARBERS = [];
+
+    const TIME_SLOTS = [
+      '09:00', '09:45', '10:30', '11:15', '12:00',
+      '13:30', '14:15', '15:00', '15:45', '16:30',
+      '17:15', '18:00', '18:45', '19:30', '20:15'
+    ];
+
+    const STORAGE_KEY = 'turno_barberia_bookings_v2';
+    const RATES_KEY = 'turno_barberia_rates_v1';
+    const CATALOG_KEY = 'turno_barberia_catalog_v1';
+    const SUPABASE_CFG_KEY = 'turno_barberia_supabase_cfg_v1';
+    const APP_VERSION_KEY = 'turno_barberia_app_version_v1';
+    const APP_BUILD_VERSION = '2026.12.14.1';
+    const CONFIG_ROW_ID = 'main_barbershop';
+
+    const CODE_SUPABASE_URL = 'https://qaowbcwjqxhhtjvxziby.supabase.co';
+    const CODE_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFhb3diY3dqcXhoaHRqdnh6aWJ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDA5NzksImV4cCI6MjExMjc3Njk3OX0.yGsxFd5wqNUbbDTrqKYuD8ZeoLtngWN5C0TgD0jhVt0';
+
+    function normalizeSupabaseUrl(rawUrl) {
+      if (!rawUrl) return '';
+      return rawUrl.trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    }
+
+    function getActiveSupabaseCredentials() {
+      const cleanCodeUrl = normalizeSupabaseUrl(CODE_SUPABASE_URL);
+      const cleanCodeKey = (CODE_SUPABASE_ANON_KEY || '').trim();
+
+      if (cleanCodeUrl.startsWith('https://') && cleanCodeKey.length > 20) {
+        return { url: cleanCodeUrl, anonKey: cleanCodeKey };
+      }
+
+      let savedUrl = '';
+      let savedKey = '';
+      try {
+        const rawSaved = localStorage.getItem(SUPABASE_CFG_KEY);
+        if (rawSaved) {
+          const parsed = JSON.parse(rawSaved);
+          savedUrl = parsed.url || '';
+          savedKey = parsed.anonKey || '';
+        }
+      } catch (e) {}
+
+      return { url: normalizeSupabaseUrl(savedUrl), anonKey: (savedKey || '').trim() };
+    }
+
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let pollingTimer = null;
+
+    function initSupabaseClient() {
+      const { url, anonKey } = getActiveSupabaseCredentials();
+      const urlInput = document.getElementById('cfg-supabase-url');
+      const keyInput = document.getElementById('cfg-supabase-key');
+      if (urlInput) urlInput.value = url;
+      if (keyInput) keyInput.value = anonKey;
+
+      const isValid = Boolean(
+        url &&
+        anonKey &&
+        window.supabase &&
+        typeof window.supabase.createClient === 'function'
+      );
+
+      if (!isValid) {
+        supabaseClient = null;
+        updateSupabaseBadge('local');
+        return false;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(url, anonKey);
+        updateSupabaseBadge('connected');
+        return true;
+      } catch (err) {
+        supabaseClient = null;
+        updateSupabaseBadge('error', err?.message || 'Error al inicializar Supabase');
+        return false;
+      }
+    }
+
+    function updateSupabaseBadge(state, detailMsg = '') {
+      const dot = document.getElementById('supabase-status-dot');
+      const panelStatus = document.getElementById('supabase-panel-status');
+      if (state === 'connected') {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
+          dot.title = 'Supabase en Vivo';
+        }
+        if (panelStatus) {
+          panelStatus.className = 'text-xs font-semibold text-emerald-400';
+          panelStatus.textContent = '● Conectado en vivo';
+        }
+      } else if (state === 'error') {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+          dot.title = detailMsg || 'Error Supabase';
+        }
+        if (panelStatus) {
+          panelStatus.className = 'text-xs font-semibold text-red-400';
+          panelStatus.textContent = detailMsg ? `✕ ${detailMsg}` : '✕ Error de conexión';
+        }
+      } else {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-neutral-500 shrink-0';
+          dot.title = 'Modo Local';
+        }
+        if (panelStatus) {
+          panelStatus.className = 'text-xs font-semibold text-neutral-400';
+          panelStatus.textContent = 'Modo Local (Sin nube)';
+        }
+      }
+    }
+
+    function toggleSupabaseKeyVisibility() {
+      const input = document.getElementById('cfg-supabase-key');
+      const icon = document.getElementById('cfg-supabase-key-icon');
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) icon.className = 'fa-regular fa-eye-slash';
+      } else {
+        input.type = 'password';
+        if (icon) icon.className = 'fa-regular fa-eye';
+      }
+    }
+
+    async function saveSupabaseCredentialsFromPanel() {
+      const urlInput = document.getElementById('cfg-supabase-url');
+      const keyInput = document.getElementById('cfg-supabase-key');
+      const cleanUrl = normalizeSupabaseUrl(urlInput ? urlInput.value : '');
+      const cleanKey = (keyInput ? keyInput.value : '').trim();
+
+      if (!cleanUrl || !cleanKey) {
+        showToast('Completa tanto la Project URL como la clave pública.', 'error');
+        return;
+      }
+
+      try {
+        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url: cleanUrl, anonKey: cleanKey }));
+      } catch (e) {}
+
+      const ok = initSupabaseClient();
+      if (!ok || !supabaseClient) {
+        showToast('Revisa que la URL y la clave sean válidas.', 'error');
+        return;
+      }
+
+      await syncWithSupabase(true);
+    }
+
+    function clearSupabaseCredentialsFromPanel() {
+      try {
+        localStorage.removeItem(SUPABASE_CFG_KEY);
+      } catch (e) {}
+      if (realtimeChannel && supabaseClient) {
+        supabaseClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      if (pollingTimer) {
+        clearInterval(pollingTimer);
+        pollingTimer = null;
+      }
+      initSupabaseClient();
+      showToast('Credenciales eliminadas. Usando almacenamiento local.');
+    }
+
+    function loadRates() {
+      try {
+        const raw = localStorage.getItem(RATES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            vesPerUsd: Number(parsed.vesPerUsd) > 0 ? Number(parsed.vesPerUsd) : 52,
+            copPerUsd: Number(parsed.copPerUsd) > 0 ? Number(parsed.copPerUsd) : 4200
+          };
+        }
+      } catch (e) {}
+      return { vesPerUsd: 52, copPerUsd: 4200 };
+    }
+
+    function saveRates(rates) {
+      try {
+        localStorage.setItem(RATES_KEY, JSON.stringify(rates));
+      } catch (e) {}
+    }
+
+    function loadCatalog() {
+      try {
+        const raw = localStorage.getItem(CATALOG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.services) && parsed.services.length > 0 && Array.isArray(parsed.barbers) && parsed.barbers.length > 0) {
+            return {
+              services: parsed.services,
+              barbers: parsed.barbers
+            };
+          }
+        }
+      } catch (e) {}
+      return {
+        services: JSON.parse(JSON.stringify(DEFAULT_SERVICES)),
+        barbers: JSON.parse(JSON.stringify(DEFAULT_BARBERS))
+      };
+    }
+
+    function saveCatalog() {
+      try {
+        localStorage.setItem(CATALOG_KEY, JSON.stringify({ services: SERVICES, barbers: BARBERS }));
+      } catch (e) {}
+    }
+
+    function mapBookingFromDb(row) {
+      return {
+        id: row.id,
+        market: row.market || 'medellin',
+        countryCode: row.country_code || (row.market === 'venezuela' ? '58' : '57'),
+        clientName: row.client_name,
+        clientPhone: row.client_phone || '',
+        serviceId: row.service_id || '',
+        barberId: row.barber_id,
+        date: row.date,
+        time: row.time,
+        notes: row.notes || '',
+        status: row.status || 'Confirmado',
+        isBlocked: Boolean(row.is_blocked),
+        createdAt: row.created_at || new Date().toISOString()
+      };
+    }
+
+    function mapBookingToDb(booking) {
+      return {
+        id: booking.id,
+        market: booking.market || 'medellin',
+        country_code: booking.countryCode || (booking.market === 'venezuela' ? '58' : '57'),
+        client_name: booking.clientName,
+        client_phone: booking.clientPhone || '',
+        service_id: booking.serviceId || '',
+        barber_id: booking.barberId,
+        date: booking.date,
+        time: booking.time,
+        notes: booking.notes || '',
+        status: booking.status || 'Confirmado',
+        is_blocked: Boolean(booking.isBlocked)
+      };
+    }
+
+    async function pushConfigToSupabase() {
+      if (!supabaseClient) return { ok: true };
+      const { error } = await supabaseClient
+        .from('barbershop_config')
+        .upsert({
+          id: CONFIG_ROW_ID,
+          services: SERVICES,
+          barbers: BARBERS,
+          rates: exchangeRates,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+
+      if (error) {
+        updateSupabaseBadge('error', error.message || 'Error guardando configuración');
+        return { ok: false, error };
+      }
+      return { ok: true };
+    }
+
+    async function upsertBookingSupabase(booking) {
+      if (!supabaseClient) return { ok: true };
+      const { error } = await supabaseClient
+        .from('bookings')
+        .upsert(mapBookingToDb(booking), { onConflict: 'id' });
+
+      if (error) {
+        updateSupabaseBadge('error', error.message || 'Error guardando turno');
+        return { ok: false, error };
+      }
+      return { ok: true };
+    }
+
+    async function deleteBookingSupabase(bookingId) {
+      if (!supabaseClient) return { ok: true };
+      const { error } = await supabaseClient
+        .from('bookings')
+        .delete()
+        .eq('id', bookingId);
+
+      if (error) {
+        updateSupabaseBadge('error', error.message || 'Error eliminando turno');
+        return { ok: false, error };
+      }
+      return { ok: true };
+    }
+
+    async function pullLatestFromSupabase() {
+      if (!supabaseClient) return { ok: false, message: 'Cliente Supabase no inicializado' };
+
+      const [cfgRes, bookingsRes] = await Promise.all([
+        supabaseClient.from('barbershop_config').select('*').eq('id', CONFIG_ROW_ID).maybeSingle(),
+        supabaseClient.from('bookings').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (cfgRes.error) {
+        return { ok: false, message: cfgRes.error.message || 'Error leyendo barbershop_config' };
+      }
+      if (bookingsRes.error) {
+        return { ok: false, message: bookingsRes.error.message || 'Error leyendo bookings' };
+      }
+
+      if (cfgRes.data) {
+        if (Array.isArray(cfgRes.data.services) && cfgRes.data.services.length > 0) {
+          SERVICES = cfgRes.data.services;
+        }
+        if (Array.isArray(cfgRes.data.barbers) && cfgRes.data.barbers.length > 0) {
+          BARBERS = cfgRes.data.barbers;
+        }
+        if (cfgRes.data.rates) {
+          exchangeRates = {
+            vesPerUsd: Number(cfgRes.data.rates.vesPerUsd) > 0 ? Number(cfgRes.data.rates.vesPerUsd) : exchangeRates.vesPerUsd,
+            copPerUsd: Number(cfgRes.data.rates.copPerUsd) > 0 ? Number(cfgRes.data.rates.copPerUsd) : exchangeRates.copPerUsd
+          };
+          saveRates(exchangeRates);
+        }
+        saveCatalog();
+      } else {
+        const pushRes = await pushConfigToSupabase();
+        if (!pushRes.ok) {
+          return { ok: false, message: pushRes.error?.message || 'Error inicializando barbershop_config' };
+        }
+      }
+
+      if (Array.isArray(bookingsRes.data)) {
+        bookings = bookingsRes.data.map(mapBookingFromDb);
+        saveBookings(bookings);
+      }
+
+      return { ok: true };
+    }
+
+    function subscribeToSupabaseRealtime() {
+      if (!supabaseClient) return;
+
+      if (realtimeChannel) {
+        try {
+          supabaseClient.removeChannel(realtimeChannel);
+        } catch (e) {}
+        realtimeChannel = null;
+      }
+      if (pollingTimer) {
+        clearInterval(pollingTimer);
+        pollingTimer = null;
+      }
+
+      const isSandboxedOrNoWs =
+        typeof WebSocket === 'undefined' ||
+        window.location.protocol === 'blob:' ||
+        window.location.protocol === 'srcdoc:' ||
+        (window.self !== window.top && !window.name);
+
+      if (!isSandboxedOrNoWs) {
+        try {
+          realtimeChannel = supabaseClient
+            .channel('turno-barberia-live')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, async () => {
+              const res = await pullLatestFromSupabase();
+              if (res.ok) refreshAllViews();
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'barbershop_config' }, async () => {
+              const res = await pullLatestFromSupabase();
+              if (res.ok) refreshAllViews();
+            })
+            .subscribe();
+        } catch (e) {}
+      }
+
+      pollingTimer = setInterval(async () => {
+        if (!supabaseClient) return;
+        const res = await pullLatestFromSupabase();
+        if (res.ok) {
+          updateSupabaseBadge('connected');
+          refreshAllViews();
+        }
+      }, 6000);
+    }
+
+    async function syncWithSupabase(showFeedback = false) {
+      if (!supabaseClient) return;
+      const result = await pullLatestFromSupabase();
+      if (!result.ok) {
+        updateSupabaseBadge('error', result.message);
+        if (showFeedback) {
+          showToast(`Supabase: ${result.message}`, 'error');
+        }
+        return;
+      }
+      updateSupabaseBadge('connected');
+      refreshAllViews();
+      subscribeToSupabaseRealtime();
+      if (showFeedback) {
+        showToast('Conectado a Supabase. Sincronizando en vivo.');
+      }
+    }
+
+    function refreshAllViews() {
+      if (!SERVICES.some(s => s.id === selectedServiceId && s.active)) {
+        const firstActiveService = SERVICES.find(s => s.active);
+        selectedServiceId = firstActiveService ? firstActiveService.id : (SERVICES[0]?.id || '');
+      }
+      const marketBarbers = getMarketBarbers();
+      if (!marketBarbers.some(b => b.id === selectedBarberId)) {
+        selectedBarberId = marketBarbers[0]?.id || BARBERS[0]?.id || '';
+      }
+      syncRateInputs();
+      renderMarketUI();
+      renderServices();
+      renderBarbers();
+      renderDates();
+      renderTimeSlots();
+      updateSummary();
+      updateAdminBadge();
+      if (currentView === 'admin') {
+        renderAdminCatalog();
+        renderAdminFilters();
+        renderAdminBookings();
+      }
+    }
+
+    let exchangeRates = loadRates();
+    let currentMarket = 'medellin';
+
+    function formatPriceForMarket(service, market = currentMarket) {
+      if (!service) return { main: '$0', secondary: '' };
+      if (market === 'venezuela') {
+        const usd = Number(service.priceUSD) || 0;
+        const ves = Math.round(usd * exchangeRates.vesPerUsd);
+        const usdFormatted = Number.isInteger(usd) ? `$${usd} USD` : `$${usd.toFixed(2)} USD`;
+        return {
+          main: usdFormatted,
+          secondary: `≈ ${ves.toLocaleString('es-VE')} Bs.`
+        };
+      }
+      const cop = Number(service.priceCOP) || 0;
+      const approxUsd = (cop / exchangeRates.copPerUsd).toFixed(1);
+      return {
+        main: `$${cop.toLocaleString('es-CO')}`,
+        secondary: `COP • ≈ $${approxUsd} USD`
+      };
+    }
+
+    function getMarketBarbers(market = currentMarket) {
+      const activeInMarket = BARBERS.filter(b => b.active !== false && b.market === market);
+      if (activeInMarket.length > 0) return activeInMarket;
+      return BARBERS.filter(b => b.active !== false);
+    }
+
+    function setMarket(market, silent = false) {
+      currentMarket = market;
+      const countrySelect = document.getElementById('client-country-code');
+      if (countrySelect) {
+        countrySelect.value = market === 'venezuela' ? '58' : '57';
+      }
+      const marketBarbers = getMarketBarbers(market);
+      if (marketBarbers.length > 0 && !marketBarbers.some(b => b.id === selectedBarberId)) {
+        selectedBarberId = marketBarbers[0].id;
+      }
+      renderMarketUI();
+      renderServices();
+      renderBarbers();
+      renderTimeSlots();
+      updateSummary();
+      if (currentView === 'admin') {
+        const adminMarketFilter = document.getElementById('admin-filter-market');
+        if (adminMarketFilter) adminMarketFilter.value = market;
+        renderAdminBookings();
+      }
+      if (!silent) {
+        showToast(market === 'venezuela'
+          ? `Sede Venezuela (USD / Bs. a ${exchangeRates.vesPerUsd})`
+          : `Sede Medellín (Pesos COP)`
+        );
+      }
+    }
+
+    function renderMarketUI() {
+      const btnMed = document.getElementById('btn-market-med');
+      const btnVen = document.getElementById('btn-market-ven');
+      const subtitle = document.getElementById('header-market-subtitle');
+      const tag = document.getElementById('summary-market-tag');
+      const step1Label = document.getElementById('step1-currency-label');
+
+      if (currentMarket === 'venezuela') {
+        btnVen.className = 'px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 bg-barber-gold text-barber-dark cursor-pointer';
+        btnMed.className = 'px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 text-neutral-400 hover:text-white cursor-pointer';
+        subtitle.textContent = `Venezuela • 1$ = ${exchangeRates.vesPerUsd} Bs.`;
+        tag.textContent = 'USD / Bs.';
+        if (step1Label) step1Label.textContent = 'USD / Bs.';
+      } else {
+        btnMed.className = 'px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 bg-barber-gold text-barber-dark cursor-pointer';
+        btnVen.className = 'px-2.5 py-1 rounded-full font-semibold transition flex items-center gap-1 text-neutral-400 hover:text-white cursor-pointer';
+        subtitle.textContent = `Medellín • 1$ = $${exchangeRates.copPerUsd.toLocaleString('es-CO')}`;
+        tag.textContent = 'COP';
+        if (step1Label) step1Label.textContent = 'COP';
+      }
+    }
+
+    function syncRateInputs() {
+      const vesInput = document.getElementById('rate-ves-input');
+      const copInput = document.getElementById('rate-cop-input');
+      if (vesInput) vesInput.value = exchangeRates.vesPerUsd;
+      if (copInput) copInput.value = exchangeRates.copPerUsd;
+    }
+
+    async function updateExchangeRates() {
+      const vesVal = parseFloat(document.getElementById('rate-ves-input').value);
+      const copVal = parseFloat(document.getElementById('rate-cop-input').value);
+      if (vesVal > 0) exchangeRates.vesPerUsd = vesVal;
+      if (copVal > 0) exchangeRates.copPerUsd = copVal;
+      saveRates(exchangeRates);
+      renderMarketUI();
+      renderServices();
+      updateSummary();
+      renderAdminCatalog();
+      renderAdminBookings();
+      await pushConfigToSupabase();
+      showToast('Tasas actualizadas.');
+    }
+
+    function getUpcomingDates(daysCount = 7) {
+      const list = [];
+      const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+      for (let i = 0; i < daysCount; i++) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + i);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const iso = `${yyyy}-${mm}-${dd}`;
+        list.push({
+          iso,
+          dayName: i === 0 ? 'Hoy' : (i === 1 ? 'Mañana' : dayNames[d.getDay()]),
+          dayNumber: d.getDate(),
+          monthName: monthNames[d.getMonth()],
+          fullLabel: `${dayNames[d.getDay()]} ${d.getDate()} de ${monthNames[d.getMonth()]}`
+        });
+      }
+      return list;
+    }
+
+    const UPCOMING_DATES = getUpcomingDates(7);
+
+    function getSeedBookings() {
+      const today = UPCOMING_DATES[0].iso;
+      const tomorrow = UPCOMING_DATES[1].iso;
+      return [
+        {
+          id: 'TRN-841',
+          market: 'medellin',
+          countryCode: '57',
+          clientName: 'Andrés Felipe Mejía',
+          clientPhone: '3014567890',
+          serviceId: 's2',
+          barberId: 'b1',
+          date: today,
+          time: '10:30',
+          notes: 'Barba con perfilado marcado',
+          status: 'Confirmado',
+          isBlocked: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: 'TRN-842',
+          market: 'medellin',
+          countryCode: '57',
+          clientName: 'Juan David Osorio',
+          clientPhone: '3147891234',
+          serviceId: 's3',
+          barberId: 'b1',
+          date: today,
+          time: '15:00',
+          notes: 'Mid fade',
+          status: 'Confirmado',
+          isBlocked: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: 'TRN-843',
+          market: 'venezuela',
+          countryCode: '58',
+          clientName: 'Luis Eduardo Briceño',
+          clientPhone: '4142345678',
+          serviceId: 's1',
+          barberId: 'b3',
+          date: today,
+          time: '11:15',
+          notes: 'Pago en divisas o Zelle',
+          status: 'Confirmado',
+          isBlocked: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: 'BLK-101',
+          market: 'medellin',
+          countryCode: '57',
+          clientName: 'Horario Bloqueado (Almuerzo)',
+          clientPhone: '',
+          serviceId: '',
+          barberId: 'b2',
+          date: today,
+          time: '13:30',
+          notes: 'Pausa de almuerzo',
+          status: 'Bloqueado',
+          isBlocked: true,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: 'TRN-844',
+          market: 'venezuela',
+          countryCode: '58',
+          clientName: 'Carlos Alberto Rondón',
+          clientPhone: '4249876543',
+          serviceId: 's2',
+          barberId: 'b4',
+          date: tomorrow,
+          time: '16:30',
+          notes: 'Corte + barba',
+          status: 'Confirmado',
+          isBlocked: false,
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    function loadBookings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const seed = getSeedBookings();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+          return seed;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return getSeedBookings();
+      }
+    }
+
+    function saveBookings(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    let bookings = loadBookings();
+    let currentView = 'client';
+    let selectedServiceId = SERVICES[0]?.id || 's1';
+    let selectedBarberId = getMarketBarbers('medellin')[0]?.id || BARBERS[0]?.id || 'b1';
+    let selectedDate = UPCOMING_DATES[0].iso;
+    let selectedTime = null;
+
+    function scrollToCheckout() {
+      const target = document.getElementById('step-checkout-card');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function switchView(viewName) {
+      currentView = viewName;
+      const clientSec = document.getElementById('view-client');
+      const adminSec = document.getElementById('view-admin');
+      const btnClient = document.getElementById('btn-tab-client');
+      const btnAdmin = document.getElementById('btn-tab-admin');
+      const mobClient = document.getElementById('mobile-tab-client');
+      const mobAdmin = document.getElementById('mobile-tab-admin');
+      const mobCheckout = document.getElementById('mobile-checkout-bar');
+
+      if (viewName === 'client') {
+        clientSec.classList.remove('hidden');
+        adminSec.classList.add('hidden');
+        if (mobCheckout) mobCheckout.classList.remove('hidden');
+
+        if (btnClient) btnClient.className = 'px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 bg-barber-gold text-barber-dark cursor-pointer';
+        if (btnAdmin) btnAdmin.className = 'px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-400 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer';
+        if (mobClient) mobClient.className = 'py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 bg-barber-goldSoft text-barber-gold border border-barber-gold/30 transition cursor-pointer';
+        if (mobAdmin) mobAdmin.className = 'py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 text-neutral-400 hover:text-white transition cursor-pointer';
+
+        renderServices();
+        renderBarbers();
+        renderTimeSlots();
+        updateSummary();
+      } else {
+        clientSec.classList.add('hidden');
+        adminSec.classList.remove('hidden');
+        if (mobCheckout) mobCheckout.classList.add('hidden');
+
+        if (btnAdmin) btnAdmin.className = 'px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 bg-barber-gold text-barber-dark cursor-pointer';
+        if (btnClient) btnClient.className = 'px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-400 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer';
+        if (mobAdmin) mobAdmin.className = 'py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 bg-barber-goldSoft text-barber-gold border border-barber-gold/30 transition cursor-pointer';
+        if (mobClient) mobClient.className = 'py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 text-neutral-400 hover:text-white transition cursor-pointer';
+
+        const adminMarketSelect = document.getElementById('admin-filter-market');
+        if (adminMarketSelect) adminMarketSelect.value = currentMarket;
+        renderAdminCatalog();
+        renderAdminFilters();
+        renderAdminBookings();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderServices() {
+      const container = document.getElementById('services-grid');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const activeServices = SERVICES.filter(s => s.active !== false);
+      if (activeServices.length === 0) {
+        container.innerHTML = '<p class="text-xs text-neutral-400 col-span-2">No hay servicios activos en este momento.</p>';
+        return;
+      }
+
+      if (!activeServices.some(s => s.id === selectedServiceId)) {
+        selectedServiceId = activeServices[0].id;
+      }
+
+      activeServices.forEach(service => {
+        const isSelected = service.id === selectedServiceId;
+        const priceObj = formatPriceForMarket(service, currentMarket);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => selectService(service.id);
+        card.className = `text-left p-3.5 sm:p-4 rounded-xl border transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
+          isSelected
+            ? 'bg-barber-goldSoft border-barber-gold/70 shadow-sm'
+            : 'bg-barber-surface border-white/[0.06] hover:border-white/[0.16]'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                isSelected ? 'bg-barber-gold text-barber-dark' : 'bg-white/[0.05] text-barber-gold'
+              }">
+                <i class="fa-solid ${service.icon || 'fa-scissors'} text-xs"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <h4 class="font-semibold text-white text-sm leading-snug break-words">${service.name}</h4>
+                <span class="text-[11px] text-neutral-400 flex items-center gap-1 mt-0.5"><i class="fa-regular fa-clock text-[10px]"></i>${service.duration}</span>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="font-bold text-sm block whitespace-nowrap ${isSelected ? 'text-barber-gold' : 'text-white'}">${priceObj.main}</span>
+              <span class="text-[10px] text-neutral-400 block whitespace-nowrap">${priceObj.secondary}</span>
+            </div>
+          </div>
+          <p class="text-xs text-neutral-400 leading-relaxed line-clamp-2">${service.desc || ''}</p>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function selectService(id) {
+      selectedServiceId = id;
+      renderServices();
+      updateSummary();
+    }
+
+    function renderBarbers() {
+      const container = document.getElementById('barbers-grid');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const marketBarbers = getMarketBarbers(currentMarket);
+      if (marketBarbers.length > 0 && !marketBarbers.some(b => b.id === selectedBarberId)) {
+        selectedBarberId = marketBarbers[0].id;
+      }
+
+      marketBarbers.forEach(barber => {
+        const isSelected = barber.id === selectedBarberId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => selectBarber(barber.id);
+        card.className = `text-center p-3 rounded-xl border transition-all flex flex-col items-center gap-2 cursor-pointer ${
+          isSelected
+            ? 'bg-barber-goldSoft border-barber-gold/70'
+            : 'bg-barber-surface border-white/[0.06] hover:border-white/[0.16]'
+        }`;
+
+        card.innerHTML = `
+          <div class="relative">
+            <img src="${barber.avatar || 'https://placehold.co/150x150/15181e/dfb858?text=Barber'}" alt="${barber.name}"
+              onerror="this.src='https://placehold.co/150x150/15181e/dfb858?text=Barber'"
+              class="w-14 h-14 rounded-full object-cover border-2 ${isSelected ? 'border-barber-gold' : 'border-white/10'}">
+            <span class="absolute -bottom-1 -right-1 bg-barber-dark border border-white/10 text-[10px] font-bold text-barber-gold px-1.5 py-0.2 rounded-full flex items-center gap-0.5">
+              <i class="fa-solid fa-star text-[8px]"></i> ${barber.rating || '5.0'}
+            </span>
+          </div>
+          <div class="w-full">
+            <h4 class="font-semibold text-white text-xs sm:text-sm leading-tight truncate">${barber.name}</h4>
+            <p class="text-[11px] text-barber-gold/90 font-medium mt-0.5 truncate">${barber.role || 'Barber'}</p>
+            <p class="text-[10px] text-neutral-400 mt-0.5 truncate">${barber.specialty || ''}</p>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function selectBarber(id) {
+      selectedBarberId = id;
+      selectedTime = null;
+      renderBarbers();
+      renderTimeSlots();
+      updateSummary();
+    }
+
+    function renderDates() {
+      const container = document.getElementById('dates-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      UPCOMING_DATES.forEach(d => {
+        const isSelected = d.iso === selectedDate;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectDate(d.iso);
+        btn.className = `shrink-0 w-16 sm:w-20 py-2 px-2 rounded-xl border text-center transition-all cursor-pointer ${
+          isSelected
+            ? 'bg-barber-gold text-barber-dark border-barber-gold font-bold shadow-sm'
+            : 'bg-barber-surface text-neutral-300 border-white/[0.06] hover:border-white/[0.16]'
+        }`;
+
+        btn.innerHTML = `
+          <span class="block text-[10px] uppercase tracking-wider ${isSelected ? 'text-barber-dark/80 font-semibold' : 'text-neutral-400'}">${d.dayName}</span>
+          <span class="block text-base sm:text-lg font-bold leading-tight my-0.5">${d.dayNumber}</span>
+          <span class="block text-[10px] ${isSelected ? 'text-barber-dark/80' : 'text-neutral-400'}">${d.monthName}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function selectDate(isoDate) {
+      selectedDate = isoDate;
+      selectedTime = null;
+      renderDates();
+      renderTimeSlots();
+      updateSummary();
+    }
+
+    function isSlotTaken(barberId, dateIso, timeStr) {
+      return bookings.some(b =>
+        b.barberId === barberId &&
+        b.date === dateIso &&
+        b.time === timeStr &&
+        b.status !== 'Cancelado'
+      );
+    }
+
+    function renderTimeSlots() {
+      const grid = document.getElementById('timeslots-grid');
+      const label = document.getElementById('selected-date-label');
+      const summaryEl = document.getElementById('slots-availability-summary');
+      if (!grid || !label) return;
+
+      const dateObj = UPCOMING_DATES.find(d => d.iso === selectedDate) || UPCOMING_DATES[0];
+      const barberObj = BARBERS.find(b => b.id === selectedBarberId) || BARBERS[0];
+      label.textContent = `${dateObj.fullLabel} • ${barberObj ? barberObj.name : ''}`;
+
+      const takenCount = TIME_SLOTS.filter(t => isSlotTaken(selectedBarberId, selectedDate, t)).length;
+      const freeCount = TIME_SLOTS.length - takenCount;
+      if (summaryEl) {
+        summaryEl.textContent = `${freeCount} libres`;
+        summaryEl.className = freeCount > 0 ? 'text-[11px] text-emerald-400 font-semibold' : 'text-[11px] text-red-400 font-semibold';
+      }
+
+      const groups = [
+        { title: 'Mañana', icon: 'fa-sun', slots: TIME_SLOTS.filter(t => parseInt(t.split(':')[0], 10) < 13) },
+        { title: 'Tarde', icon: 'fa-cloud-sun', slots: TIME_SLOTS.filter(t => { const h = parseInt(t.split(':')[0], 10); return h >= 13 && h < 18; }) },
+        { title: 'Noche', icon: 'fa-moon', slots: TIME_SLOTS.filter(t => parseInt(t.split(':')[0], 10) >= 18) }
+      ];
+
+      grid.innerHTML = '';
+      groups.forEach(grp => {
+        if (grp.slots.length === 0) return;
+        const section = document.createElement('div');
+        section.innerHTML = `
+          <p class="text-[11px] font-medium text-neutral-400 mb-2 flex items-center gap-1.5">
+            <i class="fa-solid ${grp.icon} text-barber-gold/80 text-[10px]"></i> ${grp.title}
+          </p>
+        `;
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-3 sm:grid-cols-5 gap-2';
+
+        grp.slots.forEach(timeStr => {
+          const taken = isSlotTaken(selectedBarberId, selectedDate, timeStr);
+          const isSelected = selectedTime === timeStr && !taken;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = taken;
+
+          if (taken) {
+            btn.className = 'py-2 px-2 rounded-xl border border-white/[0.04] bg-white/[0.02] text-neutral-600 text-xs font-medium line-through cursor-not-allowed flex flex-col items-center';
+            btn.innerHTML = `<span>${timeStr}</span><span class="text-[9px] no-underline text-neutral-600">Ocupado</span>`;
+          } else if (isSelected) {
+            btn.onclick = () => selectTime(timeStr);
+            btn.className = 'py-2 px-2 rounded-xl border border-barber-gold bg-barber-gold text-barber-dark text-xs font-bold shadow-sm cursor-pointer flex flex-col items-center';
+            btn.innerHTML = `<span>${timeStr}</span><span class="text-[9px] font-semibold">Elegido</span>`;
+          } else {
+            btn.onclick = () => selectTime(timeStr);
+            btn.className = 'py-2 px-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] hover:border-barber-gold hover:bg-barber-goldSoft text-emerald-300 hover:text-white text-xs font-semibold transition cursor-pointer flex flex-col items-center';
+            btn.innerHTML = `<span>${timeStr}</span><span class="text-[9px] text-emerald-400/75">Libre</span>`;
+          }
+          row.appendChild(btn);
+        });
+
+        section.appendChild(row);
+        grid.appendChild(section);
+      });
+    }
+
+    function selectTime(timeStr) {
+      selectedTime = timeStr;
+      renderTimeSlots();
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const service = SERVICES.find(s => s.id === selectedServiceId) || SERVICES[0];
+      const barber = BARBERS.find(b => b.id === selectedBarberId) || BARBERS[0];
+      const dateObj = UPCOMING_DATES.find(d => d.iso === selectedDate) || UPCOMING_DATES[0];
+      const priceObj = formatPriceForMarket(service, currentMarket);
+      const currencySuffix = currentMarket === 'medellin' ? ' COP' : '';
+
+      document.getElementById('summary-service').textContent = service ? service.name : 'Selecciona un servicio';
+      document.getElementById('summary-price').textContent = `${priceObj.main}${currencySuffix}`;
+      document.getElementById('summary-secondary-price').textContent = priceObj.secondary;
+      document.getElementById('summary-barber').textContent = barber ? barber.name : '—';
+      document.getElementById('summary-datetime').textContent = selectedTime
+        ? `${dateObj.dayName} ${dateObj.dayNumber} • ${selectedTime}`
+        : 'Elige una hora';
+
+      const mobSrv = document.getElementById('mobile-bar-service');
+      const mobMeta = document.getElementById('mobile-bar-meta');
+      if (mobSrv) mobSrv.textContent = service ? service.name : 'Selecciona servicio';
+      if (mobMeta) {
+        const timePart = selectedTime ? `${dateObj.dayName} ${selectedTime}` : 'Elige hora';
+        mobMeta.textContent = `${priceObj.main}${currencySuffix} • ${timePart}`;
+      }
+    }
+
+    function buildWhatsAppUrl(booking) {
+      const service = SERVICES.find(s => s.id === booking.serviceId);
+      const barber = BARBERS.find(b => b.id === booking.barberId);
+      const dateObj = UPCOMING_DATES.find(d => d.iso === booking.date);
+      const dateText = dateObj ? `${dateObj.fullLabel} (${booking.date})` : booking.date;
+      const marketName = booking.market === 'venezuela' ? '🇻🇪 Sede Venezuela' : '🇨🇴 Sede Medellín';
+      const priceObj = service ? formatPriceForMarket(service, booking.market || currentMarket) : null;
+      const priceText = priceObj ? `${priceObj.main}${(booking.market || currentMarket) === 'medellin' ? ' COP' : ''}` : 'Por confirmar';
+
+      const cleanPhone = (booking.clientPhone || '').replace(/\D/g, '');
+      const prefix = booking.countryCode || (booking.market === 'venezuela' ? '58' : '57');
+      const fullPhone = cleanPhone.startsWith(prefix) ? cleanPhone : `${prefix}${cleanPhone}`;
+
+      const message = [
+        `✂️ *TURNO DE BARBERÍA - COMPROBANTE*`,
+        `📍 *Sede:* ${marketName}`,
+        `🎫 *Código:* #${booking.id}`,
+        `👤 *Cliente:* ${booking.clientName}`,
+        `💈 *Barbero:* ${barber ? barber.name : 'Asignado'}`,
+        `🪒 *Servicio:* ${service ? service.name : 'Servicio'}`,
+        `💰 *Valor:* ${priceText}`,
+        `📅 *Fecha:* ${dateText}`,
+        `⏰ *Hora:* ${booking.time}`,
+        booking.notes ? `📝 *Notas:* ${booking.notes}` : null,
+        ``,
+        `¡Te esperamos 5 minutos antes! Si necesitas reprogramar, avísanos por este chat.`
+      ].filter(Boolean).join('\n');
+
+      return `https://wa.me/${fullPhone}?text=${encodeURIComponent(message)}`;
+    }
+
+    async function handleBookingSubmit(event) {
+      event.preventDefault();
+
+      if (!selectedTime) {
+        showToast('Selecciona una hora libre en el Paso 3.', 'error');
+        return;
+      }
+
+      if (isSlotTaken(selectedBarberId, selectedDate, selectedTime)) {
+        showToast('Ese horario acaba de ocuparse. Elige otro.', 'error');
+        renderTimeSlots();
+        return;
+      }
+
+      const clientName = document.getElementById('client-name').value.trim();
+      const countryCode = document.getElementById('client-country-code').value;
+      const clientPhone = document.getElementById('client-phone').value.trim();
+      const notes = document.getElementById('client-notes').value.trim();
+
+      if (!clientName || !clientPhone) {
+        showToast('Completa tu nombre y WhatsApp.', 'error');
+        return;
+      }
+
+      const codeNum = Math.floor(100 + Math.random() * 899);
+      const newBooking = {
+        id: `TRN-${codeNum}`,
+        market: currentMarket,
+        countryCode,
+        clientName,
+        clientPhone,
+        serviceId: selectedServiceId,
+        barberId: selectedBarberId,
+        date: selectedDate,
+        time: selectedTime,
+        notes,
+        status: 'Confirmado',
+        isBlocked: false,
+        createdAt: new Date().toISOString()
+      };
+
+      bookings.unshift(newBooking);
+      saveBookings(bookings);
+      await upsertBookingSupabase(newBooking);
+
+      selectedTime = null;
+
+      document.getElementById('booking-form').reset();
+      document.getElementById('client-country-code').value = currentMarket === 'venezuela' ? '58' : '57';
+      renderTimeSlots();
+      updateSummary();
+      updateAdminBadge();
+      openReceiptModal(newBooking);
+      showToast('¡Turno confirmado!');
+    }
+
+    function openReceiptModal(booking) {
+      const modal = document.getElementById('modal-receipt');
+      const service = SERVICES.find(s => s.id === booking.serviceId);
+      const barber = BARBERS.find(b => b.id === booking.barberId);
+      const dateObj = UPCOMING_DATES.find(d => d.iso === booking.date);
+      const market = booking.market || currentMarket;
+      const priceObj = formatPriceForMarket(service, market);
+      const mainPriceText = `${priceObj.main}${market === 'medellin' ? ' COP' : ''}`;
+      const cleanPhone = (booking.clientPhone || '').replace(/\D/g, '');
+      const prefix = booking.countryCode || (market === 'venezuela' ? '58' : '57');
+
+      document.getElementById('receipt-code').textContent = `#${booking.id}`;
+      document.getElementById('receipt-phone-display').textContent = `+${prefix} ${cleanPhone}`;
+      document.getElementById('receipt-client').textContent = booking.clientName;
+      document.getElementById('receipt-service').textContent = service ? service.name : 'Servicio';
+      document.getElementById('receipt-barber').textContent = barber ? barber.name : 'Barbero';
+      document.getElementById('receipt-datetime').textContent = `${dateObj ? dateObj.fullLabel : booking.date} • ${booking.time}`;
+      document.getElementById('receipt-price').textContent = mainPriceText;
+      document.getElementById('btn-open-whatsapp').href = buildWhatsAppUrl(booking);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('modal-receipt');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateAdminBadge() {
+      const activeCount = bookings.filter(b => b.status !== 'Cancelado' && !b.isBlocked).length;
+      const badge = document.getElementById('admin-badge');
+      const mobBadge = document.getElementById('mobile-admin-badge');
+      if (badge) badge.textContent = activeCount;
+      if (mobBadge) mobBadge.textContent = activeCount;
+    }
+
+    function renderAdminCatalog() {
+      const srvList = document.getElementById('admin-services-list');
+      const brbList = document.getElementById('admin-barbers-list');
+      if (!srvList || !brbList) return;
+
+      srvList.innerHTML = '';
+      SERVICES.forEach(srv => {
+        const isActive = srv.active !== false;
+        const row = document.createElement('div');
+        row.className = `p-3 rounded-xl border flex items-center justify-between gap-3 ${
+          isActive ? 'bg-barber-surface border-white/[0.06]' : 'bg-white/[0.02] border-white/[0.04] opacity-60'
+        }`;
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <p class="text-xs sm:text-sm font-semibold text-white truncate">${srv.name}</p>
+              ${!isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-neutral-400">Pausado</span>' : ''}
+            </div>
+            <p class="text-[11px] text-barber-gold font-medium mt-0.5">
+              $${Number(srv.priceCOP || 0).toLocaleString('es-CO')} COP • $${Number(srv.priceUSD || 0)} USD <span class="text-neutral-400 font-normal">(${srv.duration})</span>
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openServiceModal('${srv.id}')" title="Editar"
+              class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 text-xs flex items-center justify-center cursor-pointer">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button type="button" onclick="toggleServiceActive('${srv.id}')" title="${isActive ? 'Pausar' : 'Activar'}"
+              class="w-8 h-8 rounded-lg ${isActive ? 'bg-barber-goldSoft text-barber-gold' : 'bg-emerald-500/15 text-emerald-400'} text-xs flex items-center justify-center cursor-pointer">
+              <i class="fa-solid ${isActive ? 'fa-pause' : 'fa-play'}"></i>
+            </button>
+          </div>
+        `;
+        srvList.appendChild(row);
+      });
+
+      brbList.innerHTML = '';
+      BARBERS.forEach(brb => {
+        const isActive = brb.active !== false;
+        const flag = brb.market === 'venezuela' ? '🇻🇪' : '🇨🇴';
+        const row = document.createElement('div');
+        row.className = `p-3 rounded-xl border flex items-center justify-between gap-3 ${
+          isActive ? 'bg-barber-surface border-white/[0.06]' : 'bg-white/[0.02] border-white/[0.04] opacity-60'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${brb.avatar || 'https://placehold.co/100x100/15181e/dfb858?text=B'}" alt="${brb.name}"
+              onerror="this.src='https://placehold.co/100x100/15181e/dfb858?text=B'"
+              class="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-white truncate">${flag} ${brb.name}</p>
+              <p class="text-[11px] text-neutral-400 truncate">${brb.role || 'Barber'} • ${brb.specialty || ''}</p>
+            </div>
+          </div>
+          <button type="button" onclick="toggleBarberActive('${brb.id}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer ${
+              isActive ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-white/[0.06] text-neutral-400'
+            }">
+            ${isActive ? 'Activo' : 'Inactivo'}
+          </button>
+        `;
+        brbList.appendChild(row);
+      });
+    }
+
+    function openServiceModal(serviceId = null) {
+      const modal = document.getElementById('modal-service');
+      const titleEl = document.getElementById('modal-service-title');
+      const idInput = document.getElementById('srv-edit-id');
+      const nameInput = document.getElementById('srv-name');
+      const copInput = document.getElementById('srv-cop');
+      const usdInput = document.getElementById('srv-usd');
+      const durInput = document.getElementById('srv-duration');
+      const descInput = document.getElementById('srv-desc');
+
+      if (serviceId) {
+        const srv = SERVICES.find(s => s.id === serviceId);
+        if (!srv) return;
+        titleEl.textContent = 'Editar Servicio';
+        idInput.value = srv.id;
+        nameInput.value = srv.name;
+        copInput.value = srv.priceCOP;
+        usdInput.value = srv.priceUSD;
+        durInput.value = srv.duration || '45 min';
+        descInput.value = srv.desc || '';
+      } else {
+        titleEl.textContent = 'Nuevo Servicio';
+        idInput.value = '';
+        nameInput.value = '';
+        copInput.value = '30000';
+        usdInput.value = '8';
+        durInput.value = '45 min';
+        descInput.value = '';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeServiceModal() {
+      const modal = document.getElementById('modal-service');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleServiceSubmit(event) {
+      event.preventDefault();
+      const editId = document.getElementById('srv-edit-id').value;
+      const name = document.getElementById('srv-name').value.trim();
+      const priceCOP = Number(document.getElementById('srv-cop').value);
+      const priceUSD = Number(document.getElementById('srv-usd').value);
+      const duration = document.getElementById('srv-duration').value.trim() || '45 min';
+      const desc = document.getElementById('srv-desc').value.trim();
+
+      if (!name || priceCOP <= 0 || priceUSD <= 0) return;
+
+      if (editId) {
+        const idx = SERVICES.findIndex(s => s.id === editId);
+        if (idx !== -1) {
+          SERVICES[idx] = { ...SERVICES[idx], name, priceCOP, priceUSD, duration, desc };
+        }
+      } else {
+        SERVICES.push({
+          id: `s_${Date.now()}`,
+          name,
+          priceCOP,
+          priceUSD,
+          duration,
+          desc,
+          icon: 'fa-scissors',
+          active: true
+        });
+      }
+
+      saveCatalog();
+      renderServices();
+      renderAdminCatalog();
+      updateSummary();
+      await pushConfigToSupabase();
+      closeServiceModal();
+      showToast(editId ? 'Servicio actualizado.' : 'Servicio agregado.');
+    }
+
+    async function toggleServiceActive(serviceId) {
+      const srv = SERVICES.find(s => s.id === serviceId);
+      if (!srv) return;
+      const activeCount = SERVICES.filter(s => s.active !== false).length;
+      if (srv.active !== false && activeCount <= 1) {
+        showToast('Debe quedar al menos un servicio activo.', 'error');
+        return;
+      }
+      srv.active = srv.active === false ? true : false;
+      saveCatalog();
+      renderServices();
+      renderAdminCatalog();
+      updateSummary();
+      await pushConfigToSupabase();
+    }
+
+    function openBarberModal() {
+      document.getElementById('brb-name').value = '';
+      document.getElementById('brb-market').value = currentMarket;
+      document.getElementById('brb-role').value = 'Master Barber';
+      document.getElementById('brb-specialty').value = '';
+      const modal = document.getElementById('modal-barber');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBarberModal() {
+      const modal = document.getElementById('modal-barber');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleBarberSubmit(event) {
+      event.preventDefault();
+      const name = document.getElementById('brb-name').value.trim();
+      const market = document.getElementById('brb-market').value;
+      const role = document.getElementById('brb-role').value.trim() || 'Master Barber';
+      const specialty = document.getElementById('brb-specialty').value.trim() || 'Fade & Estilo Clásico';
+      if (!name) return;
+
+      const initials = encodeURIComponent(name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase());
+      BARBERS.push({
+        id: `b_${Date.now()}`,
+        name,
+        market,
+        role,
+        specialty,
+        rating: '5.0',
+        active: true,
+        avatar: `https://placehold.co/200x200/15181e/dfb858?text=${initials}`
+      });
+
+      saveCatalog();
+      renderBarbers();
+      renderAdminCatalog();
+      renderAdminFilters();
+      await pushConfigToSupabase();
+      closeBarberModal();
+      showToast(`${name} agregado al equipo.`);
+    }
+
+    async function toggleBarberActive(barberId) {
+      const brb = BARBERS.find(b => b.id === barberId);
+      if (!brb) return;
+      const activeCount = BARBERS.filter(b => b.active !== false).length;
+      if (brb.active !== false && activeCount <= 1) {
+        showToast('Debe quedar al menos un barbero activo.', 'error');
+        return;
+      }
+      brb.active = brb.active === false ? true : false;
+      saveCatalog();
+      renderBarbers();
+      renderAdminCatalog();
+      renderAdminFilters();
+      await pushConfigToSupabase();
+    }
+
+    function getShareUrl(market = currentMarket, barberId = '') {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const params = new URLSearchParams();
+      params.set('sede', market);
+      if (barberId) params.set('barbero', barberId);
+      return `${baseUrl}?${params.toString()}`;
+    }
+
+    function openQrModal() {
+      const marketSel = document.getElementById('qr-market-select');
+      const barberSel = document.getElementById('qr-barber-select');
+      if (marketSel) marketSel.value = currentMarket;
+
+      if (barberSel) {
+        barberSel.innerHTML = '<option value="">Cualquier barbero</option>';
+        BARBERS.filter(b => b.active !== false).forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = `${b.market === 'venezuela' ? '🇻🇪' : '🇨🇴'} ${b.name}`;
+          barberSel.appendChild(opt);
+        });
+      }
+
+      updateQrPreview();
+      const modal = document.getElementById('modal-qr');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQrModal() {
+      const modal = document.getElementById('modal-qr');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateQrPreview() {
+      const market = document.getElementById('qr-market-select')?.value || currentMarket;
+      const barberId = document.getElementById('qr-barber-select')?.value || '';
+      const url = getShareUrl(market, barberId);
+      const input = document.getElementById('qr-share-url');
+      if (input) input.value = url;
+
+      const qrContainer = document.getElementById('qrcode-canvas');
+      if (!qrContainer) return;
+      qrContainer.innerHTML = '';
+
+      if (typeof QRCode === 'function') {
+        new QRCode(qrContainer, {
+          text: url,
+          width: 168,
+          height: 168,
+          colorDark: '#090a0c',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    function copyShareUrl() {
+      const input = document.getElementById('qr-share-url');
+      if (!input) return;
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Enlace copiado.');
+      } catch (e) {
+        showToast('Copia el enlace manualmente.');
+      }
+    }
+
+    function simulateQrEntry() {
+      const market = document.getElementById('qr-market-select')?.value || currentMarket;
+      const barberId = document.getElementById('qr-barber-select')?.value || '';
+      closeQrModal();
+      switchView('client');
+      setMarket(market, true);
+      if (barberId) {
+        const brb = BARBERS.find(b => b.id === barberId);
+        if (brb && brb.market !== market) {
+          setMarket(brb.market, true);
+        }
+        selectedBarberId = barberId;
+        selectedTime = null;
+        renderBarbers();
+        renderTimeSlots();
+        updateSummary();
+      }
+      showDirectLinkBanner(market, barberId);
+    }
+
+    function showDirectLinkBanner(market, barberId) {
+      const banner = document.getElementById('qr-direct-banner');
+      const textEl = document.getElementById('qr-direct-banner-text');
+      if (!banner || !textEl) return;
+      const barber = BARBERS.find(b => b.id === barberId);
+      const sedeLabel = market === 'venezuela' ? 'Venezuela' : 'Medellín';
+      textEl.textContent = barber
+        ? `Reserva directa • Sede ${sedeLabel} • ${barber.name}`
+        : `Reserva directa • Sede ${sedeLabel}`;
+      banner.classList.remove('hidden');
+    }
+
+    function clearDirectLinkBanner() {
+      const banner = document.getElementById('qr-direct-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function applyUrlParamsIfPresent() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sedeParam = params.get('sede');
+        const barberParam = params.get('barbero');
+        let applied = false;
+
+        if (sedeParam === 'venezuela' || sedeParam === 'medellin') {
+          setMarket(sedeParam, true);
+          applied = true;
+        }
+        if (barberParam && BARBERS.some(b => b.id === barberParam && b.active !== false)) {
+          const brb = BARBERS.find(b => b.id === barberParam);
+          if (brb && brb.market && brb.market !== currentMarket) {
+            setMarket(brb.market, true);
+          }
+          selectedBarberId = barberParam;
+          applied = true;
+        }
+        if (applied) {
+          showDirectLinkBanner(currentMarket, barberParam || '');
+        }
+      } catch (e) {}
+    }
+
+    function renderAdminFilters() {
+      const dateSelect = document.getElementById('admin-filter-date');
+      const barberSelect = document.getElementById('admin-filter-barber');
+      if (!dateSelect || !barberSelect) return;
+
+      const prevDate = dateSelect.value;
+      const prevBarber = barberSelect.value;
+
+      dateSelect.innerHTML = `<option value="all">Todas las fechas</option>`;
+      UPCOMING_DATES.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.iso;
+        opt.textContent = `${d.dayName} (${d.dayNumber} ${d.monthName})`;
+        dateSelect.appendChild(opt);
+      });
+      dateSelect.value = prevDate && Array.from(dateSelect.options).some(o => o.value === prevDate) ? prevDate : UPCOMING_DATES[0].iso;
+
+      barberSelect.innerHTML = `<option value="all">Todos</option>`;
+      BARBERS.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = `${b.market === 'venezuela' ? '🇻🇪' : '🇨🇴'} ${b.name}`;
+        barberSelect.appendChild(opt);
+      });
+      if (prevBarber && Array.from(barberSelect.options).some(o => o.value === prevBarber)) {
+        barberSelect.value = prevBarber;
+      }
+    }
+
+    function renderAdminBookings() {
+      const listContainer = document.getElementById('admin-bookings-list');
+      const countLabel = document.getElementById('admin-list-count');
+      if (!listContainer) return;
+
+      const marketFilter = document.getElementById('admin-filter-market')?.value || 'all';
+      const dateFilter = document.getElementById('admin-filter-date')?.value || 'all';
+      const barberFilter = document.getElementById('admin-filter-barber')?.value || 'all';
+
+      const filtered = bookings.filter(b => {
+        const matchMarket = marketFilter === 'all' || (b.market || 'medellin') === marketFilter;
+        const matchDate = dateFilter === 'all' || b.date === dateFilter;
+        const matchBarber = barberFilter === 'all' || b.barberId === barberFilter;
+        return matchMarket && matchDate && matchBarber;
+      }).sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return a.time.localeCompare(b.time);
+      });
+
+      const activeBookings = filtered.filter(b => b.status !== 'Cancelado' && !b.isBlocked);
+      let revenueCOP = 0;
+      let revenueUSD = 0;
+      activeBookings.forEach(b => {
+        const srv = SERVICES.find(s => s.id === b.serviceId);
+        if (srv) {
+          revenueCOP += Number(srv.priceCOP) || 0;
+          revenueUSD += Number(srv.priceUSD) || 0;
+        }
+      });
+
+      const todayIso = UPCOMING_DATES[0].iso;
+      const todayActive = bookings.filter(b =>
+        b.date === todayIso &&
+        b.status !== 'Cancelado' &&
+        !b.isBlocked &&
+        (marketFilter === 'all' || (b.market || 'medellin') === marketFilter)
+      ).length;
+
+      const activeBarbersCount = barberFilter === 'all' ? getMarketBarbers(marketFilter === 'all' ? currentMarket : marketFilter).length : 1;
+      const totalSlotsForScope = (dateFilter === 'all' ? TIME_SLOTS.length * UPCOMING_DATES.length : TIME_SLOTS.length) * Math.max(1, activeBarbersCount);
+      const takenInScope = filtered.filter(b => b.status !== 'Cancelado').length;
+      const occupancyPct = Math.min(100, Math.round((takenInScope / totalSlotsForScope) * 100));
+
+      document.getElementById('stat-today-count').textContent = todayActive;
+
+      if (marketFilter === 'venezuela') {
+        const totalBs = Math.round(revenueUSD * exchangeRates.vesPerUsd);
+        document.getElementById('stat-revenue').textContent = `$${revenueUSD} USD`;
+        document.getElementById('stat-revenue-sub').textContent = `≈ ${totalBs.toLocaleString('es-VE')} Bs.`;
+      } else if (marketFilter === 'medellin') {
+        document.getElementById('stat-revenue').textContent = `$${revenueCOP.toLocaleString('es-CO')}`;
+        document.getElementById('stat-revenue-sub').textContent = `COP • ≈ $${(revenueCOP / exchangeRates.copPerUsd).toFixed(1)} USD`;
+      } else {
+        document.getElementById('stat-revenue').textContent = `$${revenueCOP.toLocaleString('es-CO')}`;
+        document.getElementById('stat-revenue-sub').textContent = `+ $${revenueUSD} USD en VE`;
+      }
+
+      document.getElementById('stat-occupancy').textContent = `${occupancyPct}%`;
+      document.getElementById('stat-occupancy-sub').textContent = `${takenInScope} de ${totalSlotsForScope} cupos`;
+      countLabel.textContent = `${filtered.length} registro${filtered.length === 1 ? '' : 's'}`;
+
+      listContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        listContainer.innerHTML = `
+          <div class="p-10 text-center text-neutral-400 text-xs sm:text-sm">
+            <i class="fa-regular fa-calendar-xmark text-2xl mb-2 text-neutral-600 block"></i>
+            No hay turnos registrados con estos filtros.
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(b => {
+        const srv = SERVICES.find(s => s.id === b.serviceId);
+        const brb = BARBERS.find(item => item.id === b.barberId);
+        const bMarket = b.market || 'medellin';
+        const marketBadge = bMarket === 'venezuela'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300">🇻🇪 VE</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300">🇨🇴 MED</span>';
+
+        let statusBadge = '';
+        if (b.isBlocked) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.08] text-neutral-300"><i class="fa-solid fa-lock mr-1"></i>Bloqueado</span>';
+        } else if (b.status === 'Cancelado') {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-950 text-red-300">Cancelado</span>';
+        } else if (b.status === 'Completado') {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-300">Atendido</span>';
+        } else {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-barber-goldSoft text-barber-gold">Confirmado</span>';
+        }
+
+        const priceText = b.isBlocked ? '—' : (srv ? `${formatPriceForMarket(srv, bMarket).main}${bMarket === 'medellin' ? ' COP' : ''}` : '');
+        const cleanPhone = (b.clientPhone || '').replace(/\D/g, '');
+        const prefix = b.countryCode || (bMarket === 'venezuela' ? '58' : '57');
+
+        const item = document.createElement('div');
+        item.className = 'p-4 hover:bg-white/[0.02] transition flex flex-col lg:flex-row lg:items-center justify-between gap-3.5';
+        item.innerHTML = `
+          <div class="flex items-start sm:items-center gap-3.5">
+            <div class="bg-barber-surface border border-white/[0.08] rounded-xl px-3 py-2 text-center shrink-0 min-w-[70px]">
+              <span class="block text-sm font-bold text-barber-gold">${b.time}</span>
+              <span class="block text-[10px] text-neutral-400">${b.date.slice(5)}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-[11px] text-neutral-500">#${b.id}</span>
+                ${marketBadge}
+                <h4 class="font-semibold text-white text-sm truncate">${b.clientName}</h4>
+                ${statusBadge}
+              </div>
+              <p class="text-xs text-neutral-300 mt-1">
+                <span class="text-neutral-400">Barbero:</span> <strong>${brb ? brb.name : '—'}</strong>
+                ${!b.isBlocked && srv ? ` • <strong>${srv.name}</strong> (<span class="text-barber-gold">${priceText}</span>)` : ''}
+              </p>
+              ${!b.isBlocked && b.clientPhone ? `<p class="text-[11px] text-neutral-400 mt-0.5"><i class="fa-brands fa-whatsapp text-barber-whatsapp mr-1"></i>+${prefix} ${cleanPhone}</p>` : ''}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 self-end lg:self-center">
+            ${!b.isBlocked && b.clientPhone ? `
+              <a href="${buildWhatsAppUrl(b)}" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-brands fa-whatsapp"></i> WhatsApp
+              </a>
+            ` : ''}
+            ${!b.isBlocked && b.status === 'Confirmado' ? `
+              <button type="button" onclick="updateBookingStatus('${b.id}', 'Completado')"
+                class="px-3 py-1.5 rounded-xl bg-barber-surface hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-emerald-400 transition cursor-pointer">
+                <i class="fa-solid fa-check mr-1"></i>Atendido
+              </button>
+              <button type="button" onclick="updateBookingStatus('${b.id}', 'Cancelado')"
+                class="px-3 py-1.5 rounded-xl bg-barber-surface hover:bg-red-950/50 border border-white/[0.08] text-xs font-medium text-red-400 transition cursor-pointer">
+                Cancelar
+              </button>
+            ` : ''}
+            <button type="button" onclick="deleteBooking('${b.id}')" title="Eliminar"
+              class="px-2.5 py-1.5 rounded-xl bg-barber-surface hover:bg-red-950/50 border border-white/[0.08] text-xs text-neutral-400 hover:text-red-400 transition cursor-pointer">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+          </div>
+        `;
+        listContainer.appendChild(item);
+      });
+    }
+
+    async function updateBookingStatus(id, newStatus) {
+      const idx = bookings.findIndex(b => b.id === id);
+      if (idx === -1) return;
+      bookings[idx].status = newStatus;
+      saveBookings(bookings);
+      await upsertBookingSupabase(bookings[idx]);
+      updateAdminBadge();
+      renderAdminBookings();
+      renderTimeSlots();
+      showToast(`Turno #${id} actualizado.`);
+    }
+
+    async function deleteBooking(id) {
+      bookings = bookings.filter(b => b.id !== id);
+      saveBookings(bookings);
+      await deleteBookingSupabase(id);
+      updateAdminBadge();
+      renderAdminBookings();
+      renderTimeSlots();
+      showToast(`Turno #${id} eliminado.`);
+    }
+
+    function openBlockSlotModal() {
+      const barberSel = document.getElementById('block-barber');
+      const dateSel = document.getElementById('block-date');
+      const timeSel = document.getElementById('block-time');
+
+      barberSel.innerHTML = '';
+      BARBERS.filter(b => b.active !== false).forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = `${b.market === 'venezuela' ? '🇻🇪' : '🇨🇴'} ${b.name}`;
+        barberSel.appendChild(opt);
+      });
+
+      dateSel.innerHTML = '';
+      UPCOMING_DATES.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.iso;
+        opt.textContent = d.fullLabel;
+        dateSel.appendChild(opt);
+      });
+
+      timeSel.innerHTML = '';
+      TIME_SLOTS.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        timeSel.appendChild(opt);
+      });
+
+      document.getElementById('block-reason').value = '';
+      const modal = document.getElementById('modal-block');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBlockSlotModal() {
+      const modal = document.getElementById('modal-block');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleBlockSlotSubmit(event) {
+      event.preventDefault();
+      const barberId = document.getElementById('block-barber').value;
+      const date = document.getElementById('block-date').value;
+      const time = document.getElementById('block-time').value;
+      const reason = document.getElementById('block-reason').value.trim() || 'Horario bloqueado';
+      const brb = BARBERS.find(b => b.id === barberId);
+
+      if (isSlotTaken(barberId, date, time)) {
+        showToast('Ese horario ya está ocupado.', 'error');
+        return;
+      }
+
+      const blockEntry = {
+        id: `BLK-${Math.floor(100 + Math.random() * 899)}`,
+        market: brb ? brb.market : currentMarket,
+        countryCode: brb && brb.market === 'venezuela' ? '58' : '57',
+        clientName: reason,
+        clientPhone: '',
+        serviceId: '',
+        barberId,
+        date,
+        time,
+        notes: 'Bloqueo manual',
+        status: 'Bloqueado',
+        isBlocked: true,
+        createdAt: new Date().toISOString()
+      };
+
+      bookings.unshift(blockEntry);
+      saveBookings(bookings);
+      await upsertBookingSupabase(blockEntry);
+      closeBlockSlotModal();
+      updateAdminBadge();
+      renderAdminBookings();
+      renderTimeSlots();
+      showToast(`Horario ${time} bloqueado.`);
+    }
+
+    async function resetDemoData() {
+      const seed = getSeedBookings();
+      bookings = seed;
+      SERVICES = JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+      BARBERS = JSON.parse(JSON.stringify(DEFAULT_BARBERS));
+      exchangeRates = { vesPerUsd: 52, copPerUsd: 4200 };
+      saveBookings(bookings);
+      saveCatalog();
+      saveRates(exchangeRates);
+      if (supabaseClient) {
+        await pushConfigToSupabase();
+        for (const item of bookings) {
+          await upsertBookingSupabase(item);
+        }
+      }
+      refreshAllViews();
+      showToast('Datos restaurados.');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const isError = type === 'error';
+      toast.className = `px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 transition-all backdrop-blur-md ${
+        isError
+          ? 'bg-red-950/90 border-red-500/40 text-red-200'
+          : 'bg-[#15181e]/95 border-barber-gold/40 text-barber-cream'
+      }`;
+      toast.innerHTML = `
+        <i class="fa-solid ${isError ? 'fa-triangle-exclamation text-red-400' : 'fa-circle-info text-barber-gold'} text-xs"></i>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    function initApp() {
+      try {
+        const lastVersion = localStorage.getItem(APP_VERSION_KEY);
+        if (lastVersion && lastVersion !== APP_BUILD_VERSION) {
+          localStorage.removeItem(CATALOG_KEY);
+          localStorage.removeItem(RATES_KEY);
+        }
+        localStorage.setItem(APP_VERSION_KEY, APP_BUILD_VERSION);
+      } catch (e) {}
+
+      const loadedCatalog = loadCatalog();
+      SERVICES = loadedCatalog.services;
+      BARBERS = loadedCatalog.barbers;
+
+      selectedServiceId = SERVICES.find(s => s.active !== false)?.id || SERVICES[0]?.id || 's1';
+      selectedBarberId = getMarketBarbers('medellin')[0]?.id || BARBERS[0]?.id || 'b1';
+
+      applyUrlParamsIfPresent();
+      syncRateInputs();
+      renderMarketUI();
+      renderServices();
+      renderBarbers();
+      renderDates();
+      renderTimeSlots();
+      updateSummary();
+      updateAdminBadge();
+
+      const hasClient = initSupabaseClient();
+      if (hasClient) {
+        syncWithSupabase(false);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
